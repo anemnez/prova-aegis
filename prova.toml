@@ -1,0 +1,17 @@
+# One manifest, two hats. In Prova a package is one prova.toml-rooted unit; this one both exports a
+# namespace (a package — `[package]`) and runs its own proofs (a suite). Author the package in
+# init.lua; prove it in proofs/; ship both together.
+[package]
+name        = "aegis"
+description = "Provision a hermetic Aegis Gate Authority and drive it through the aegis CLI — gates, grants, audit, black-box"
+license     = "MIT"
+
+# The range of prova versions this package is built against; a consumer is checked against it.
+[requires]
+prova = ">= 0.16"
+
+# Resolve THIS package from its own directory, so the self-tests can `require("aegis")` exactly as
+# a consumer would. A CONSUMER instead pins it by source — a released tag:
+#   aegis = { git = "https://github.com/anemnez/prova-aegis", tag = "v1" }
+[dependencies]
+aegis = { path = "." }
