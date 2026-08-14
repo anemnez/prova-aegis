@@ -63,6 +63,22 @@ prova.test("the whole gate flow: ask parks, a human answers, the grant stands an
   t:expect(decision and decision.scope):equals("namespace:dev")
 end)
 
+prova.test("answering is a capability this harness is LENT, not one every client has", LIVE, function(t)
+  -- The gate flow above answers its own gate, which production does not allow an unenrolled
+  -- client to do (`control_plane_integrity` §2). It works there because `daemon()` passes
+  -- `--trust-local-answers` by default. Opting out is the only world where the real refusal
+  -- shows — so this is where the package's debt to the binary is stated out loud rather than
+  -- silently enjoyed, and where a binary too old to HAVE the boundary fails loudly instead of
+  -- letting the suite pass while proving nothing.
+  local a = aegis.daemon(t, { trust_local_answers = false })
+  local gate = a:simulate{ affordance = "act", scopes = { "*" } }
+  local ok = pcall(function()
+    a:respond(gate.gate_id, { allow = true, scope = "*", lifetime = "once" })
+  end)
+  t:expect(ok, "an unenrolled socket client cannot manufacture its own consent"):equals(false)
+  t:expect(a:pending(), "and the gate is still parked, waiting on a real seat"):contains("act")
+end)
+
 prova.test("two daemons are two worlds — state never bleeds between authorities", LIVE, function(t)
   local one = aegis.daemon(t)
   local two = aegis.daemon(t)

@@ -24,6 +24,13 @@
 -- `opts.bin = "<repo>/target/debug/aegis"`, and mind that a stale build is the classic false
 -- red: install (or rebuild) after every CLI change before trusting a run.
 --
+-- **Needs a post-boundary `aegis`.** Since `control_plane_integrity` §1/§2 a client must be
+-- ENROLLED to answer a gate, so `daemon()` passes `--trust-local-answers` — a flag an older
+-- binary rejects outright, taking the daemon down at boot. Check the binary, don't trust a
+-- version string:
+--
+--   aegis daemon --help | grep -c trust-local-answers   # 0 = too old, reinstall
+--
 -- ## The simulator IS the human, for a proof
 --
 -- With no application attached, `aegis simulate` injects a synthetic Ask through the **real**
@@ -133,7 +140,7 @@ local aegis = {}
 --- Provision a hermetic Gate Authority. Returns `{ client, dir, proc }` with the client's own
 --- methods hoisted onto the returned table, so `a:simulate{…}` reads naturally.
 ---@param ctx prova.Context
----@param opts? { bin?: string, auto_approve?: boolean, timeout?: string, args?: string[] }
+---@param opts? { bin?: string, auto_approve?: boolean, trust_local_answers?: boolean, timeout?: string, args?: string[] }
 function aegis.daemon(ctx, opts)
   opts = opts or {}
   -- The published binary on PATH, unless the caller points at one. See the header: this package
@@ -153,6 +160,15 @@ function aegis.daemon(ctx, opts)
   -- enrollment. Proofs specifically about TOFU enrollment pass `auto_approve = false`.
   if opts.auto_approve ~= false then
     argv[#argv + 1] = "--auto-approve"
+  end
+  -- Answering is an ENROLLED presenter's capability (`control_plane_integrity` §2), and a proof
+  -- answers gates from this unenrolled test process. The dev flag says so out loud rather than
+  -- the harness quietly enrolling itself — which would restore exactly what §2 removes and let a
+  -- whole suite go green while proving nothing about the boundary. A proof ABOUT that refusal
+  -- passes `trust_local_answers = false`: the same shape `auto_approve = false` has for TOFU.
+  -- Needs a post-boundary binary (see the header); an older one rejects the flag outright.
+  if opts.trust_local_answers ~= false then
+    argv[#argv + 1] = "--trust-local-answers"
   end
   -- Anything else the daemon takes, for proofs about a flag rather than the gate flow (a short
   -- `--gate-timeout`, most usefully — a proof cannot wait out a production default).
@@ -184,7 +200,10 @@ function aegis.daemon(ctx, opts)
   end, { timeout = opts.timeout or "360s" })
   if not ok or boot.died then
     local out = proc:output()
-    local why = ok and "the daemon exited during boot (is `aegis` installed and on PATH?)"
+    -- Two causes, and the output below tells them apart: no binary at all, or a binary too OLD
+    -- for a flag this package passes (an unknown-flag exit reads as "never booted" otherwise).
+    local why = ok and "the daemon exited during boot (is `aegis` installed, on PATH, and "
+      .. "post-boundary? `aegis daemon --help | grep -c trust-local-answers`)"
       or ("the daemon never served its control socket: " .. tostring(boot):gsub("\nstack traceback.*", ""))
     error(("aegis.daemon: %s\n--- daemon output ---\n%s"):format(
       why, out ~= "" and out or "(none)"), 2)
