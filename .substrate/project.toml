@@ -1,0 +1,5 @@
+# ProjectSystem marker — this directory's project, the same on every node.
+# Written by cos.project.mark; read by cos.project.create({marker = …}).
+uid = "01a0e282-6bd5-7c03-b0c7-fa685580728a"
+slug = "prova"
+name = "Prova"
